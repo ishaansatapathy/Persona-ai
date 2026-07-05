@@ -2,7 +2,7 @@ import OpenAI from "openai";
 import { getSystemPrompt } from "@/lib/prompts";
 import { getPersona } from "@/lib/personas";
 import {
-  extractVideoQuery,
+  buildVideoSearchQuery,
   isVideoRequest,
   resolveVideoChannelIds,
   searchChannelVideos,
@@ -55,15 +55,16 @@ export async function POST(req: Request) {
 
     if (
       lastUserMessage &&
-      isVideoRequest(lastUserMessage.content)
+      isVideoRequest(lastUserMessage.content, messages)
     ) {
       const channelIds = resolveVideoChannelIds(
         personaId as PersonaId,
-        lastUserMessage.content
+        lastUserMessage.content,
+        messages
       );
 
       if (channelIds.length) {
-        const query = extractVideoQuery(lastUserMessage.content);
+        const query = buildVideoSearchQuery(messages);
         videos = await searchChannelVideos(query, {
           channelIds,
           maxResults: 3,
@@ -75,7 +76,9 @@ export async function POST(req: Request) {
             .map((v, i) => `${i + 1}. "${v.title}" (${v.channelTitle})`)
             .join("\n");
 
-          systemPrompt += `\n\nThe user explicitly asked for a video. Videos found from: ${channelNote}.\n${videoList}\nRecommend these naturally in your style. Don't paste raw URLs — user sees video cards below.`;
+          systemPrompt += `\n\nThe user asked for a video/link. Real videos were found from: ${channelNote}.\n${videoList}\nRecommend these in your style. Video cards with clickable links appear BELOW your message automatically — tell user to check neeche the cards. NEVER say you cannot send links or videos. Say something like "Neeche cards aa gayi hain, wahan se dekh lo ji". Don't paste raw URLs in text.`;
+        } else {
+          systemPrompt += `\n\nThe user asked for a video but none matched the search. Apologize briefly and suggest a specific topic — do NOT say you cannot send links.`;
         }
       }
     }

@@ -22,8 +22,37 @@ function getApiKey(): string | undefined {
   return key;
 }
 
+interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+const TECH_PATTERN =
+  /\b(express\.?js|express|nodejs|node\.?js|react|javascript|python|mongodb|docker|dsa|css|html|backend|frontend|nextjs|next\.?js|typescript|tailwind|mongodb|mysql|postgres|git|github|saas|api)\b/gi;
+
+const VAGUE_QUERY =
+  /^(jo|useful|thoda|woh|yeh|kuch|koi|hi|haan|please|plz|link|bhej|dedo|dijiye|aap|apke|channel|se|useful ho|thoda sa)$/i;
+
+/** User wants the link/video sent — often a follow-up. */
+export function isVideoSendRequest(message: string): boolean {
+  return /bhej\s*dijiye|bhej\s*do|bhejdo|bhej\s*dena|link\s*bhej|send\s*kar|de\s*dijiye|dedo|bhej\s*do/i.test(
+    message.toLowerCase()
+  );
+}
+
+function conversationMentionsVideo(messages: ChatMessage[]): boolean {
+  return messages.some(
+    (m) =>
+      /\b(video|videos|series|playlist|youtube|yt)\b/i.test(m.content) ||
+      (/channel\s+se/i.test(m.content) && /(video|series|chahiye|useful)/i.test(m.content))
+  );
+}
+
 /** Only when user explicitly asks for a video/series — not on normal questions. */
-export function isVideoRequest(message: string): boolean {
+export function isVideoRequest(
+  message: string,
+  messages?: ChatMessage[]
+): boolean {
   const m = message.toLowerCase();
 
   if (/\bvideo\b/.test(m)) return true;
@@ -46,7 +75,9 @@ export function isVideoRequest(message: string): boolean {
     return true;
   if (/(series|playlist|video).{0,20}(chahiye|chahiye tha|dedo|bhejo|dikhao)/.test(m))
     return true;
-  if (/channel\s+se/.test(m) && /(chahiye|series|video|playlist|yt|youtube)/.test(m))
+  if (/channel\s+se/.test(m) && /(chahiye|series|video|playlist|yt|youtube|useful)/.test(m))
+    return true;
+  if (isVideoSendRequest(message) && messages && conversationMentionsVideo(messages))
     return true;
 
   return false;
@@ -55,7 +86,7 @@ export function isVideoRequest(message: string): boolean {
 export function extractVideoQuery(message: string): string {
   const cleaned = message
     .replace(
-      /\b(video|videos|youtube|yt|series|playlist|dikhao|dikha do|bhejo|bhej do|link|de do|dedo|chaicode|chai aur code|chahiye|please|plz|sir|ji|mujhe|meko|koi|acha|accha|sa|watch|share karo|hitesh choudhary|hitesh|hinglish|hindi|english|content|recommend|suggest|batao|milega|dena|apke|channel|tha|se|ek|ka|ki|ke|ko)\b/gi,
+      /\b(video|videos|youtube|yt|series|playlist|dikhao|dikha do|bhejo|bhej do|bhejdijiye|bhej dijiye|link|de do|dedo|chaicode|chai aur code|chahiye|please|plz|sir|ji|mujhe|meko|koi|acha|accha|sa|watch|share karo|hitesh choudhary|hitesh|hinglish|hindi|english|content|recommend|suggest|batao|milega|dena|apke|aapke|aap|channel|tha|se|ek|ka|ki|ke|ko|useful|thoda|jo|hi|na|bhi|from|your)\b/gi,
       " "
     )
     .replace(/\s+/g, " ")
@@ -64,11 +95,51 @@ export function extractVideoQuery(message: string): string {
   return cleaned || message.trim();
 }
 
+function extractTopicFromConversation(messages: ChatMessage[]): string {
+  const allText = messages.map((m) => m.content).join(" ");
+
+  const quoted = allText.match(/['"]([^'"]{3,60})['"]/);
+  if (quoted?.[1]) return quoted[1];
+
+  const techMatches = [...allText.matchAll(TECH_PATTERN)].map((m) => m[0]);
+  if (techMatches.length) {
+    const unique = [...new Set(techMatches.map((t) => t.toLowerCase()))];
+    return unique.slice(0, 2).join(" ");
+  }
+
+  return "";
+}
+
+export function buildVideoSearchQuery(messages: ChatMessage[]): string {
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  if (!lastUser) return "programming tutorial";
+
+  let query = extractVideoQuery(lastUser.content);
+
+  const topic = extractTopicFromConversation(messages);
+  const isVague =
+    !query ||
+    query.length < 3 ||
+    VAGUE_QUERY.test(query) ||
+    query.split(" ").every((w) => VAGUE_QUERY.test(w));
+
+  if (isVague && topic) {
+    query = topic;
+  } else if (topic && !query.includes(topic.split(" ")[0])) {
+    query = `${topic} ${query}`.trim();
+  }
+
+  return query || topic || "programming tutorial";
+}
+
 /** Hitesh: Chaicode = Hinglish, Hitesh Choudhary channel = proper English. */
 export function resolveVideoChannelIds(
   personaId: PersonaId,
-  message: string
+  message: string,
+  messages?: ChatMessage[]
 ): string[] {
+  const context = messages?.map((m) => m.content).join(" ") ?? message;
+
   if (personaId === "piyush") {
     return [YOUTUBE_CHANNELS.PIYUSH_GARG];
   }
@@ -76,10 +147,10 @@ export function resolveVideoChannelIds(
   if (personaId === "hitesh") {
     const wantsEnglish =
       /\benglish\b|in english|proper english|english content|english mein|angrezi/i.test(
-        message
+        context
       );
     const wantsHinglish =
-      /\bhinglish\b|\bhindi\b|hindi mein|chaicode|chai aur code/i.test(message);
+      /\bhinglish\b|\bhindi\b|hindi mein|chaicode|chai aur code/i.test(context);
 
     if (wantsEnglish && !wantsHinglish) {
       return [YOUTUBE_CHANNELS.HITESH_CHOUDHARY];
@@ -89,8 +160,8 @@ export function resolveVideoChannelIds(
     }
 
     const hinglishHints =
-      /\b(hai|hain|ho|ka|ki|ke|ko|mein|mujhe|kya|kaise|dikhao|batao|chahiye|nahi|koi|yeh|woh|samjha|seekhna|bataiye|sir|ji|accha|acha)\b/i;
-    if (hinglishHints.test(message)) {
+      /\b(hai|hain|ho|ka|ki|ke|ko|mein|mujhe|kya|kaise|dikhao|batao|chahiye|nahi|koi|yeh|woh|samjha|seekhna|bataiye|sir|ji|accha|acha|aapke|apke|aap|thoda|bhej|dijiye|useful)\b/i;
+    if (hinglishHints.test(context)) {
       return [YOUTUBE_CHANNELS.CHAICODE];
     }
 

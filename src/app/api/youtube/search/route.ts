@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import {
+  buildVideoSearchQuery,
   extractVideoQuery,
   isYouTubeConfigured,
   resolveVideoChannelIds,
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
 
   const persona = req.nextUrl.searchParams.get("persona") as PersonaId | null;
   const channelIds = persona
-    ? resolveVideoChannelIds(persona, query)
+    ? resolveVideoChannelIds(persona, query, [{ role: "user", content: query }])
     : req.nextUrl.searchParams
         .get("channels")
         ?.split(",")
@@ -34,7 +35,7 @@ export async function GET(req: NextRequest) {
     return Response.json({ error: "No channels configured" }, { status: 400 });
   }
 
-  const videos = await searchChannelVideos(extractVideoQuery(query), {
+  const videos = await searchChannelVideos(buildVideoSearchQuery([{ role: "user", content: query }]), {
     channelIds,
     maxResults: 5,
   });
