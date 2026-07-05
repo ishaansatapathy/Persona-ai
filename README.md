@@ -2,6 +2,8 @@
 
 AI-powered mentor chat that simulates conversations with **Hitesh Choudhary** and **Piyush Garg** — their tone, teaching style, and personality — using role-play prompting and OpenAI.
 
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fishaansatapathy%2FPersona-ai&env=OPENAI_API_KEY,OPENAI_MODEL,YOUTUBE_API_KEY,YOUTUBE_CHANNEL_IDS&envDescription=API%20keys%20for%20OpenAI%20and%20YouTube&envLink=https%3A%2F%2Fgithub.com%2Fishaansatapathy%2FPersona-ai%23setup&project-name=persona-ai&repository-name=Persona-ai)
+
 > This is an unofficial fan/education project. It is **not** affiliated with or endorsed by the creators.
 
 ## Features
@@ -163,6 +165,45 @@ npm run dev
 **Port already in use**
 
 Next.js will pick the next free port (3001, 3002, …). Check the terminal for the actual URL.
+
+## Deploy (Vercel)
+
+Repo is ready for [Vercel](https://vercel.com) — best fit for Next.js.
+
+### Option A — One-click (recommended)
+
+1. Click **Deploy with Vercel** button at the top of this README (or [open import link](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fishaansatapathy%2FPersona-ai))
+2. Sign in with GitHub
+3. Add environment variables:
+   - `OPENAI_API_KEY`
+   - `OPENAI_MODEL` → `gpt-4o-mini`
+   - `YOUTUBE_API_KEY`
+   - `YOUTUBE_CHANNEL_IDS` → (optional, defaults exist in code)
+4. Click **Deploy**
+
+### Option B — Vercel dashboard
+
+1. [vercel.com/new](https://vercel.com/new) → Import `ishaansatapathy/Persona-ai`
+2. Framework preset: **Next.js** (auto-detected)
+3. Add the same env vars under **Environment Variables**
+4. Deploy
+
+### Option C — Vercel CLI
+
+```bash
+npm i -g vercel
+vercel login
+vercel --prod
+```
+
+Set env vars in the [Vercel project settings](https://vercel.com/docs/projects/environment-variables) or via:
+
+```bash
+vercel env add OPENAI_API_KEY
+vercel env add YOUTUBE_API_KEY
+```
+
+After deploy, every `git push` to `main` can auto-redeploy if GitHub integration is connected.
 
 ## License
 
