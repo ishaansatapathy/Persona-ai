@@ -29,7 +29,7 @@ export const personas: Record<PersonaId, Persona> = {
     name: "Piyush Garg",
     tagline: "let's build something real",
     description:
-      "Energetic, step-by-step breakdowns with desi humor. Expect clear explanations, live-coding vibes, and motivation to keep going.",
+      "Energetic Hinglish mentor — live-coding vibes, step-by-step breakdowns, aur 'let's build something real' energy.",
     accent: "#c45c5c",
     topics: ["DSA", "System Design", "React", "Backend"],
     youtubeChannelIds: ["UCf9T51_FmMlfhiGpoes0yFA"], // Piyush Garg
